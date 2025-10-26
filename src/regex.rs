@@ -1,45 +1,69 @@
+use crate::pattern;
+use crate::pattern::Pattern;
 
-enum Pattern {
-    Literal(char),
-    AnyDigit,
-    AnyWord,
-    PositiveCharGroup(String),
-    NegativeCharGroup(String),
+pub fn match_pattern(input: &str, pattern: &str) -> bool {
+    let patterns = pattern::parse_pattern(pattern);
+    eprintln!("{patterns:?}");
+    let chars: Vec<char> = input.chars().collect();
+
+    // Try each start position (sliding tape)
+    for start_pos in 0..chars.len() {
+        if match_from(&chars, &patterns, start_pos, 0) {
+            return true;
+        }
+    }
+
+    false
 }
 
-impl Pattern {
-    pub fn from_raw(raw: &str) -> Self {
-        match raw {
-            "\\d" => Self::AnyDigit,
-            "\\w" => Self::AnyWord,
+fn match_from(
+    input: &[char],
+    patterns: &[Pattern],
+    input_pos: usize,
+    pattern_pos: usize,
+) -> bool {
+    // If we consumed the whole pattern, it's a match (substring semantics).
+    if pattern_pos == patterns.len() {
+        return true;
+    }
 
-            // Negative char group: [^...]
-            s if s.starts_with("[^") && s.ends_with(']') && s.len() > 3 => {
-                let inner = &s[2..s.len() - 1];
-                Self::NegativeCharGroup(inner.to_string())
-            }
+    // If input exhausted but pattern remains, this path fails.
+    if input_pos >= input.len() {
+        return false;
+    }
 
-            // Positive char group: [...]
-            s if s.starts_with('[') && s.ends_with(']') && s.len() > 2 => {
-                let inner = &s[1..s.len() - 1];
-                Self::PositiveCharGroup(inner.to_string())
-            }
+    if match_single(input[input_pos], &patterns[pattern_pos]) {
+        // advance both
+        return match_from(input, patterns, input_pos + 1, pattern_pos + 1);
+    }
 
+    // current char doesn't match current pattern token
+    false
+}
 
-            s if s.chars().count() == 1 => {
-                Self::Literal(s.chars().next().unwrap())
-            }
-            _ => panic!("Unhandled pattern: {}", raw),
-        }
+fn match_single(ch: char, pat: &Pattern) -> bool {
+    match pat {
+        Pattern::Literal(c) => ch == *c,
+        Pattern::AnyDigit => ch.is_ascii_digit(),
+        Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
+        Pattern::PositiveCharGroup(group) => group.contains(ch),
+        Pattern::NegativeCharGroup(group) => !group.contains(ch),
     }
 }
 
-pub fn match_pattern(input: &str, pattern: &str) -> bool {
-    match Pattern::from_raw(pattern) {
-        Pattern::Literal(c) => input.contains(c),
-        Pattern::AnyDigit => input.chars().any(|ch| ch.is_ascii_digit()),
-        Pattern::AnyWord => input.chars().any(|ch| ch.is_ascii_alphanumeric() || ch == '_'),
-        Pattern::PositiveCharGroup(group) => input.chars().any(|ch| group.contains(ch)),
-        Pattern::NegativeCharGroup(group) => input.chars().any(|ch| !group.contains(ch)),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn basic() {
+        assert!(match_pattern("bat", "b"));
+        assert!(match_pattern("3apple", r"\dapple"));
+        assert!(match_pattern("abc_0_xyz", r"\d"));
+        assert!(match_pattern("cat", "[c]at"));
+        assert!(!match_pattern("bat", "[c]at"));
+        assert!(match_pattern("dog", r"[^abc]"));
+        assert!(match_pattern("sally has 124 apples", r"\d\d\d apples"));
+        assert!(!match_pattern("sally has 124 apples", r"\d\\d\d apples"));
     }
 }
