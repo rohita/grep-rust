@@ -7,18 +7,32 @@ pub enum Pattern {
     NegativeCharGroup(String),
 }
 
-pub fn parse_pattern(raw: &str) -> Vec<Pattern> {
+#[derive(Debug, PartialEq)]
+pub struct PatternExpr {
+    pub anchored_start: bool,
+    pub anchored_end: bool,
+    pub tokens: Vec<Pattern>,
+}
+
+pub fn parse_pattern(raw: &str) -> PatternExpr {
     let mut chars = raw.chars().peekable();
-    let mut patterns = Vec::new();
+    let mut anchored_start = false;
+    let mut anchored_end = false;
+    let mut tokens = Vec::new();
+
+    if matches!(chars.peek(), Some('^')) {
+        anchored_start = true;
+        chars.next();
+    }
 
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
                 if let Some(next) = chars.next() {
                     match next {
-                        'd' => patterns.push(Pattern::AnyDigit),
-                        'w' => patterns.push(Pattern::AnyWord),
-                        other => patterns.push(Pattern::Literal(other)),
+                        'd' => tokens.push(Pattern::AnyDigit),
+                        'w' => tokens.push(Pattern::AnyWord),
+                        other => tokens.push(Pattern::Literal(other)),
                     }
                 }
             }
@@ -36,14 +50,18 @@ pub fn parse_pattern(raw: &str) -> Vec<Pattern> {
                 }
 
                 if neg {
-                    patterns.push(Pattern::NegativeCharGroup(group));
+                    tokens.push(Pattern::NegativeCharGroup(group));
                 } else {
-                    patterns.push(Pattern::PositiveCharGroup(group));
+                    tokens.push(Pattern::PositiveCharGroup(group));
                 }
             }
-            _ => patterns.push(Pattern::Literal(c)),
+            _ => tokens.push(Pattern::Literal(c)),
         }
     }
 
-    patterns
+    PatternExpr {
+        anchored_start,
+        anchored_end,
+        tokens,
+    }
 }

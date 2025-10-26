@@ -2,13 +2,18 @@ use crate::pattern;
 use crate::pattern::Pattern;
 
 pub fn match_pattern(input: &str, pattern: &str) -> bool {
-    let patterns = pattern::parse_pattern(pattern);
-    eprintln!("{patterns:?}");
-    let chars: Vec<char> = input.chars().collect();
+    let expr = pattern::parse_pattern(pattern);
+    let input_chars: Vec<char> = input.chars().collect();
+    let tokens = &expr.tokens;
+
+    if expr.anchored_start {
+        // Must match at start only
+        return match_from(&input_chars, tokens, 0, 0);
+    }
 
     // Try each start position (sliding tape)
-    for start_pos in 0..chars.len() {
-        if match_from(&chars, &patterns, start_pos, 0) {
+    for start_pos in 0..input_chars.len() {
+        if match_from(&input_chars, &tokens, start_pos, 0) {
             return true;
         }
     }
@@ -18,12 +23,12 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
 
 fn match_from(
     input: &[char],
-    patterns: &[Pattern],
+    tokens: &[Pattern],
     input_pos: usize,
-    pattern_pos: usize,
+    token_pos: usize,
 ) -> bool {
     // If we consumed the whole pattern, it's a match (substring semantics).
-    if pattern_pos == patterns.len() {
+    if token_pos == tokens.len() {
         return true;
     }
 
@@ -32,9 +37,9 @@ fn match_from(
         return false;
     }
 
-    if match_single(input[input_pos], &patterns[pattern_pos]) {
+    if match_single(input[input_pos], &tokens[token_pos]) {
         // advance both
-        return match_from(input, patterns, input_pos + 1, pattern_pos + 1);
+        return match_from(input, tokens, input_pos + 1, token_pos + 1);
     }
 
     // current char doesn't match current pattern token
