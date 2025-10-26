@@ -3,6 +3,7 @@ enum Pattern {
     Literal(char),
     AnyDigit,
     AnyWord,
+    PositiveCharGroup(String),
 }
 
 impl Pattern {
@@ -10,6 +11,10 @@ impl Pattern {
         match raw {
             "\\d" => Self::AnyDigit,
             "\\w" => Self::AnyWord,
+            s if s.starts_with('[') && s.ends_with(']') && s.len() > 2 => {
+                let inner = &s[1..s.len() - 1];
+                Self::PositiveCharGroup(inner.to_string())
+            }
             s if s.chars().count() == 1 => {
                 Self::Literal(s.chars().next().unwrap())
             }
@@ -23,5 +28,6 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
         Pattern::Literal(c) => input.contains(c),
         Pattern::AnyDigit => input.chars().any(|ch| ch.is_ascii_digit()),
         Pattern::AnyWord => input.chars().any(|ch| ch.is_ascii_alphanumeric() || ch == '_'),
+        Pattern::PositiveCharGroup(group) => input.chars().any(|ch| group.contains(ch)),
     }
 }
