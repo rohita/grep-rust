@@ -55,6 +55,17 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
                     tokens.push(Pattern::PositiveCharGroup(group));
                 }
             }
+
+            '$' => {
+                // Only treat as end anchor if it appears at the end,
+                // i.e., no more meaningful tokens follow.
+                if chars.peek().is_none() {
+                    anchored_end = true;
+                } else {
+                    tokens.push(Pattern::Literal('$'));
+                }
+            }
+
             _ => tokens.push(Pattern::Literal(c)),
         }
     }

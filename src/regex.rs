@@ -1,19 +1,19 @@
 use crate::pattern;
-use crate::pattern::Pattern;
+use crate::pattern::{Pattern, PatternExpr};
+
 
 pub fn match_pattern(input: &str, pattern: &str) -> bool {
     let expr = pattern::parse_pattern(pattern);
     let input_chars: Vec<char> = input.chars().collect();
-    let tokens = &expr.tokens;
 
+    // Start-anchored: must match from beginning only
     if expr.anchored_start {
-        // Must match at start only
-        return match_from(&input_chars, tokens, 0, 0);
+        return match_from(&expr, &input_chars, 0, 0);
     }
 
-    // Try each start position (sliding tape)
+    // Otherwise: substring search — try every start position
     for start_pos in 0..input_chars.len() {
-        if match_from(&input_chars, &tokens, start_pos, 0) {
+        if match_from(&expr, &input_chars, start_pos, 0) {
             return true;
         }
     }
@@ -22,27 +22,37 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
 }
 
 fn match_from(
-    input: &[char],
-    tokens: &[Pattern],
+    expr: &PatternExpr,
+    input_chars: &[char],
     input_pos: usize,
     token_pos: usize,
 ) -> bool {
-    // If we consumed the whole pattern, it's a match (substring semantics).
+    let tokens = &expr.tokens;
+
+    // If we consumed all pattern tokens
     if token_pos == tokens.len() {
-        return true;
+        // If anchored-end: only succeed if input is also fully consumed
+        return !expr.anchored_end || input_pos == input_chars.len();
     }
 
-    // If input exhausted but pattern remains, this path fails.
-    if input_pos >= input.len() {
+    // If input exhausted but tokens remain
+    if input_pos >= input_chars.len() {
         return false;
     }
 
-    if match_single(input[input_pos], &tokens[token_pos]) {
-        // advance both
-        return match_from(input, tokens, input_pos + 1, token_pos + 1);
+    // If this is the last token and anchored_end is true
+    if expr.anchored_end
+        && token_pos == tokens.len() - 1
+        && match_single(input_chars[input_pos], &tokens[token_pos])
+    {
+        return input_pos == input_chars.len() - 1;
     }
 
-    // current char doesn't match current pattern token
+    // Standard recursive case
+    if match_single(input_chars[input_pos], &tokens[token_pos]) {
+        return match_from(expr, input_chars, input_pos + 1, token_pos + 1);
+    }
+
     false
 }
 
