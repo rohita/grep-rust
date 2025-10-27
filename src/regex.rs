@@ -48,6 +48,10 @@ fn match_from(
         return input_pos == input_chars.len() - 1;
     }
 
+    if let Pattern::OneOrMore(inner) = &tokens[token_pos] {
+        return match_one_or_more(expr, input_chars, input_pos, token_pos, inner);
+    }
+
     // Standard recursive case
     if match_single(input_chars[input_pos], &tokens[token_pos]) {
         return match_from(expr, input_chars, input_pos + 1, token_pos + 1);
@@ -56,6 +60,41 @@ fn match_from(
     false
 }
 
+fn match_one_or_more(
+    expr: &PatternExpr,
+    input_chars: &[char],
+    input_pos: usize,
+    token_pos: usize,
+    inner: &Pattern
+) -> bool {
+    let mut pos = input_pos;
+    let len = input_chars.len();
+
+    // Must match at least once
+    if pos < len && match_single(input_chars[pos], inner) {
+        pos += 1;
+    } else {
+        return false;
+    }
+
+    // Greedily match additional repeats
+    while pos < len && match_single(input_chars[pos], inner) {
+        pos += 1;
+    }
+
+    // Now try backtracking:
+    // from most greedy length down to smallest length >= 1
+    while pos >= input_pos + 1 {
+        if match_from(expr, input_chars, pos, token_pos + 1) {
+            return true;
+        }
+        pos -= 1;
+    }
+
+    false
+}
+
+
 fn match_single(ch: char, pat: &Pattern) -> bool {
     match pat {
         Pattern::Literal(c) => ch == *c,
@@ -63,6 +102,10 @@ fn match_single(ch: char, pat: &Pattern) -> bool {
         Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
         Pattern::PositiveCharGroup(group) => group.contains(ch),
         Pattern::NegativeCharGroup(group) => !group.contains(ch),
+        Pattern::OneOrMore(_) => {
+            // Not valid for single-char match — must be handled in match_from
+            panic!("match_single called on a OneOrMore quantifier pattern")
+        }
     }
 }
 

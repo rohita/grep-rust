@@ -5,6 +5,7 @@ pub enum Pattern {
     AnyWord,
     PositiveCharGroup(String),
     NegativeCharGroup(String),
+    OneOrMore(Box<Pattern>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -26,16 +27,13 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
     }
 
     while let Some(c) = chars.next() {
-        match c {
-            '\\' => {
-                if let Some(next) = chars.next() {
-                    match next {
-                        'd' => tokens.push(Pattern::AnyDigit),
-                        'w' => tokens.push(Pattern::AnyWord),
-                        other => tokens.push(Pattern::Literal(other)),
-                    }
-                }
-            }
+        let mut token = match c {
+            '\\' => match chars.next() {
+                Some('d') => Pattern::AnyDigit,
+                Some('w') => Pattern::AnyWord,
+                Some(other) => Pattern::Literal(other),
+                None => Pattern::Literal('\\'),
+            },
             '[' => {
                 let mut neg = false;
                 if let Some('^') = chars.peek() {
@@ -50,24 +48,31 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
                 }
 
                 if neg {
-                    tokens.push(Pattern::NegativeCharGroup(group));
+                    Pattern::NegativeCharGroup(group)
                 } else {
-                    tokens.push(Pattern::PositiveCharGroup(group));
+                    Pattern::PositiveCharGroup(group)
                 }
             }
-
             '$' => {
                 // Only treat as end anchor if it appears at the end,
                 // i.e., no more meaningful tokens follow.
                 if chars.peek().is_none() {
                     anchored_end = true;
+                    continue;
                 } else {
-                    tokens.push(Pattern::Literal('$'));
+                    Pattern::Literal('$')
                 }
             }
+            _ => Pattern::Literal(c),
+        };
 
-            _ => tokens.push(Pattern::Literal(c)),
+        // Check for quantifier
+        if let Some('+') = chars.peek() {
+            chars.next(); // consume +
+            token = Pattern::OneOrMore(Box::new(token));
         }
+
+        tokens.push(token);
     }
 
     PatternExpr {
