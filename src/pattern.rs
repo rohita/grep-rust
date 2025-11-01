@@ -6,6 +6,8 @@ pub enum Pattern {
     PositiveCharGroup(String),
     NegativeCharGroup(String),
     OneOrMore(Box<Pattern>),
+    ZeroOrMore(Box<Pattern>),
+    ZeroOrOne(Box<Pattern>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -67,10 +69,21 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
         };
 
         // Check for quantifier
-        if let Some('+') = chars.peek() {
-            chars.next(); // consume +
-            token = Pattern::OneOrMore(Box::new(token));
-        }
+        let token = match chars.peek() {
+            Some('+') => {
+                chars.next();
+                Pattern::OneOrMore(Box::new(token))
+            }
+            Some('*') => {
+                chars.next();
+                Pattern::ZeroOrMore(Box::new(token))
+            }
+            Some('?') => {
+                chars.next();
+                Pattern::ZeroOrOne(Box::new(token))
+            }
+            _ => token,
+        };
 
         tokens.push(token);
     }

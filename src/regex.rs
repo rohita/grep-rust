@@ -52,6 +52,10 @@ fn match_from(
         return match_one_or_more(expr, input_chars, input_pos, token_pos, inner);
     }
 
+    if let Pattern::ZeroOrOne(inner) = &tokens[token_pos] {
+        return match_zero_or_one(expr, input_chars, input_pos, token_pos, inner);
+    }
+
     // Standard recursive case
     if match_single(input_chars[input_pos], &tokens[token_pos]) {
         return match_from(expr, input_chars, input_pos + 1, token_pos + 1);
@@ -94,6 +98,25 @@ fn match_one_or_more(
     false
 }
 
+fn match_zero_or_one(
+    expr: &PatternExpr,
+    input_chars: &[char],
+    input_pos: usize,
+    token_pos: usize,
+    inner: &Pattern,
+) -> bool {
+    // Case 1: match one occurrence
+    if input_pos < input_chars.len() && match_single(input_chars[input_pos], inner) {
+        // Continue matching from next char and next token
+        if match_from(expr, input_chars, input_pos + 1, token_pos + 1) {
+            return true;
+        }
+    }
+
+    // Case 2: skip this token entirely
+    match_from(expr, input_chars, input_pos, token_pos + 1)
+}
+
 
 fn match_single(ch: char, pat: &Pattern) -> bool {
     match pat {
@@ -105,6 +128,12 @@ fn match_single(ch: char, pat: &Pattern) -> bool {
         Pattern::OneOrMore(_) => {
             // Not valid for single-char match — must be handled in match_from
             panic!("match_single called on a OneOrMore quantifier pattern")
+        },
+        Pattern::ZeroOrOne(_) => {
+            panic!("match_single called on a ZeroOrOne quantifier pattern")
+        },
+        Pattern::ZeroOrMore(_) => {
+            panic!("match_single called on a ZeroOrMore quantifier pattern")
         }
     }
 }
