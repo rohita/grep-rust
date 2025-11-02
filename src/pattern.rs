@@ -29,7 +29,7 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
     }
 
     while let Some(c) = chars.next() {
-        let mut token = match c {
+        let token = match c {
             '\\' => match chars.next() {
                 Some('d') => Pattern::AnyDigit,
                 Some('w') => Pattern::AnyWord,
