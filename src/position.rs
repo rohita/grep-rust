@@ -19,11 +19,7 @@ impl<'a> MatchPosition<'a> {
     }
 
     /// Returns the current input character, if any.
-    pub fn current_char(&self) -> char {
-        self.input[self.input_pos]
-    }
-
-    pub fn current_char2(&self) -> Option<char> {
+    pub fn current_char(&self) -> Option<char> {
         self.input.get(self.input_pos).copied()
     }
 
@@ -76,5 +72,13 @@ impl<'a> MatchPosition<'a> {
 
     pub fn with_token_pos(&self, pos: usize) -> Self {
         Self { token_pos: pos, ..self.clone() }
+    }
+
+    pub fn rewind_input(&self) -> Self {
+        if self.input_pos == 0 {
+            self.clone()
+        } else {
+            Self { input_pos: self.input_pos - 1, ..self.clone() }
+        }
     }
 }

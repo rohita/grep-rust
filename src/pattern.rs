@@ -1,13 +1,22 @@
 #[derive(Debug, PartialEq)]
 pub enum Pattern {
     Literal(char),
-    AnyDigit,
-    AnyWord,
-    PositiveCharGroup(String),
-    NegativeCharGroup(String),
-    OneOrMore(Box<Pattern>),
-    ZeroOrMore(Box<Pattern>),
-    ZeroOrOne(Box<Pattern>),
+    AnyDigit,                   // \d
+    AnyWord,                    // \w
+    PositiveCharGroup(String),  // [..]
+    NegativeCharGroup(String),  // [^..]
+    OneOrMore(Box<Pattern>),    // +
+    ZeroOrMore(Box<Pattern>),   // ?
+    ZeroOrOne(Box<Pattern>),    // *
+}
+
+impl Pattern {
+    pub fn is_qualifier(&self) -> bool {
+        match self {
+            Pattern::OneOrMore(_) | Pattern::ZeroOrMore(_) | Pattern::ZeroOrOne(_) => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]

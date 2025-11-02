@@ -25,9 +25,7 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
 fn match_from(pos: &MatchPosition) -> bool {
     // If we consumed all pattern tokens
     if pos.at_end_of_pattern() {
-        // Only succeed if either:
-        // - we've also consumed the entire input, OR
-        // - the pattern isn't anchored to the end.
+        // Only succeed if: we've consumed entire input, OR pattern isn't anchored to the end
         return !pos.expr.anchored_end || pos.at_end_of_input();
     }
 
@@ -41,55 +39,32 @@ fn match_from(pos: &MatchPosition) -> bool {
     // If this is the last token and anchored_end is true
     if pos.expr.anchored_end
         && pos.is_last_token()
-        && match_single(pos.current_char(), token)
+        && match_token(pos, token)
     {
         return pos.is_last_char();
     }
 
-    match token {
-        Pattern::OneOrMore(inner) => match_one_or_more(pos, inner),
-        Pattern::ZeroOrMore(inner) => match_zero_or_more(pos, inner),
-        Pattern::ZeroOrOne(inner) => match_zero_or_one(pos, inner),
-
-        // Base case: match one token and recurse
-        _ => if match_single(pos.current_char(), token) {
-            match_from(&pos.advance_both())
-        } else {
-            false
+    if match_token(pos, token) {
+        return match token.is_qualifier() {
+            true => true, // Qualifiers perform their own advancement
+            false => match_from(&pos.advance_both()),
         }
-    }
-}
-
-fn match_one_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
-    // Must match at least one occurrence of `inner`
-    if !pos.current_char2().is_some_and(|ch| match_single(ch, inner)) {
-        return false;
-    }
-
-    // Consume first successful match
-    let mut next_pos = pos.advance_input();
-
-    // Greedily consume additional matches of the same pattern
-    while next_pos.current_char2().is_some_and(|ch| match_single(ch, inner)) {
-        next_pos = next_pos.advance_input();
-    }
-
-    // Now try backtracking: from most greedy length down to smallest length >= 1
-    // Try to match the rest of the pattern from each backtrack point
-    while next_pos.input_pos >= pos.input_pos + 1 {
-        if match_from(&next_pos.with_token_pos(pos.token_pos + 1)) {
-            return true;
-        }
-
-        next_pos = next_pos.with_input_pos(next_pos.input_pos - 1);
     }
 
     false
 }
 
+fn match_one_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
+    // Must match at least one occurrence of `inner`
+    if !match_token(pos, inner) {
+        return false;
+    }
+    match_zero_or_more(&pos.advance_input(), inner)
+}
+
 fn match_zero_or_one(pos: &MatchPosition, inner: &Pattern) -> bool {
     // Case 1: match one occurrence
-    if pos.current_char2().is_some_and(|ch| match_single(ch, inner)) {
+    if match_token(pos, inner) {
         // Continue matching from next char and next token
         if  match_from(&pos.advance_both()) {
             return true;
@@ -103,40 +78,48 @@ fn match_zero_or_one(pos: &MatchPosition, inner: &Pattern) -> bool {
 fn match_zero_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
     // Greedily consume as many `inner` matches as possible
     let mut next_pos = pos.clone();
-    while next_pos.current_char2().is_some_and(|ch| match_single(ch, inner)) {
+    while match_token(&next_pos, inner) {
         next_pos = next_pos.advance_input();
     }
 
-    // Backtrack: try decreasing number of repetitions
-    // Try to match the rest of the pattern from each possible backtrack point
-    while next_pos.input_pos >= pos.input_pos {
-        if match_from(&next_pos.with_token_pos(pos.token_pos + 1)) {
+    // Now, after consuming as many as possible, we need to check if
+    // the rest of the pattern matches from this position.
+    // This is the backtracking step.
+    let mut backtrack_pos = next_pos;
+    loop {
+        if match_from(&backtrack_pos.advance_token()) {
             return true;
         }
 
-        next_pos = next_pos.with_input_pos(next_pos.input_pos - 1);
+        // Keep trying shorter matches until we reach the starting position
+        if backtrack_pos.input_pos == pos.input_pos {
+            break;
+        }
+
+        // Move one step backward to try shorter match
+        backtrack_pos = backtrack_pos.rewind_input();
     }
 
     false
 }
 
-fn match_single(ch: char, pat: &Pattern) -> bool {
+fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
+    let ch = match pos.current_char() {
+        Some(ch) => ch,
+        None => return false,
+    };
+
     match pat {
         Pattern::Literal(c) => ch == *c,
         Pattern::AnyDigit => ch.is_ascii_digit(),
         Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
         Pattern::PositiveCharGroup(group) => group.contains(ch),
         Pattern::NegativeCharGroup(group) => !group.contains(ch),
-        Pattern::OneOrMore(_) => {
-            // Not valid for single-char match — must be handled in match_from
-            panic!("match_single called on a OneOrMore quantifier pattern")
-        },
-        Pattern::ZeroOrOne(_) => {
-            panic!("match_single called on a ZeroOrOne quantifier pattern")
-        },
-        Pattern::ZeroOrMore(_) => {
-            panic!("match_single called on a ZeroOrMore quantifier pattern")
-        }
+
+        // Qualifiers
+        Pattern::OneOrMore(inner) => match_one_or_more(pos, inner),
+        Pattern::ZeroOrOne(inner) => match_zero_or_one(pos, inner),
+        Pattern::ZeroOrMore(inner) => match_zero_or_more(pos, inner),
     }
 }
 
