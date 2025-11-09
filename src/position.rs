@@ -65,15 +65,11 @@ impl<'a> MatchPosition<'a> {
         }
     }
 
-    /// For quantifiers that may backtrack
     pub fn with_input_pos(&self, pos: usize) -> Self {
         Self { input_pos: pos, ..self.clone() }
     }
 
-    pub fn with_token_pos(&self, pos: usize) -> Self {
-        Self { token_pos: pos, ..self.clone() }
-    }
-
+    /// For quantifiers that may backtrack
     pub fn rewind_input(&self) -> Self {
         if self.input_pos == 0 {
             self.clone()

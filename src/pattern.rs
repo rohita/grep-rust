@@ -3,6 +3,7 @@ pub enum Pattern {
     Literal(char),
     AnyDigit,                   // \d
     AnyWord,                    // \w
+    AnyChar,                    // .
     PositiveCharGroup(String),  // [..]
     NegativeCharGroup(String),  // [^..]
     OneOrMore(Box<Pattern>),    // +
@@ -74,6 +75,7 @@ pub fn parse_pattern(raw: &str) -> PatternExpr {
                     Pattern::Literal('$')
                 }
             }
+            '.' => Pattern::AnyChar,
             _ => Pattern::Literal(c),
         };
 

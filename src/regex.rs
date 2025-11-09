@@ -113,6 +113,7 @@ fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
         Pattern::Literal(c) => ch == *c,
         Pattern::AnyDigit => ch.is_ascii_digit(),
         Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
+        Pattern::AnyChar => true,
         Pattern::PositiveCharGroup(group) => group.contains(ch),
         Pattern::NegativeCharGroup(group) => !group.contains(ch),
 
