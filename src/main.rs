@@ -1,6 +1,7 @@
 mod regex;
 mod pattern;
 mod position;
+mod parser;
 
 use std::env;
 use std::io;

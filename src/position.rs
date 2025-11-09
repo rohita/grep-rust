@@ -1,17 +1,17 @@
-use crate::pattern::{Pattern, PatternExpr};
+use crate::pattern::{Pattern};
 
 #[derive(Debug, Clone)]
 pub struct MatchPosition<'a> {
-    pub(crate) expr: &'a PatternExpr,
-    input: &'a [char],
-    pub(crate) input_pos: usize,
-    pub(crate) token_pos: usize,
+    pub tokens: &'a [Pattern],
+    pub input: &'a [char],
+    pub input_pos: usize,
+    pub token_pos: usize,
 }
 
 impl<'a> MatchPosition<'a> {
-    pub fn new(expr: &'a PatternExpr, input: &'a [char]) -> Self {
+    pub fn new(tokens: &'a [Pattern], input: &'a [char]) -> Self {
         Self {
-            expr,
+            tokens,
             input,
             input_pos: 0,
             token_pos: 0,
@@ -25,7 +25,7 @@ impl<'a> MatchPosition<'a> {
 
     /// Returns the current pattern token, if any.
     pub fn current_token(&self) -> &Pattern {
-        &self.expr.tokens[self.token_pos]
+        &self.tokens[self.token_pos]
     }
 
     /// Returns true if input is fully consumed.
@@ -35,15 +35,7 @@ impl<'a> MatchPosition<'a> {
 
     /// Returns true if pattern is fully consumed.
     pub fn at_end_of_pattern(&self) -> bool {
-        self.token_pos >= self.expr.tokens.len()
-    }
-
-    pub fn is_last_token(&self) -> bool {
-        self.token_pos == self.expr.tokens.len() - 1
-    }
-
-    pub fn is_last_char(&self) -> bool {
-        self.input_pos == self.input.len() - 1
+        self.token_pos >= self.tokens.len()
     }
 
     /// Advances input by one.

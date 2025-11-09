@@ -1,19 +1,21 @@
-use crate::pattern;
+use crate::parser::Parser;
 use crate::pattern::Pattern;
 use crate::position::MatchPosition;
 
 pub fn match_pattern(input: &str, pattern: &str) -> bool {
-    let expr = pattern::parse_pattern(pattern);
+    let parser = Parser::new(pattern);
+    let tokens = parser.parse();
     let input_chars: Vec<char> = input.chars().collect();
-    let start: MatchPosition = MatchPosition::new(&expr, &input_chars);
+    let start: MatchPosition = MatchPosition::new(&tokens, &input_chars);
 
     // Start-anchored: must match from beginning only
-    if expr.anchored_start {
-        return match_from(&start);
+    if matches!(tokens.first(), Some(Pattern::AnchoredStart)) {
+        // Skip anchor token, match from pattern[1] and input[0]
+        return match_from(&start.advance_token());
     }
 
     // Otherwise: substring search — try every start position
-    for start_pos in 0..input_chars.len() {
+    for start_pos in 0..=input_chars.len() {
         if match_from(&start.with_input_pos(start_pos)) {
             return true;
         }
@@ -25,34 +27,38 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
 fn match_from(pos: &MatchPosition) -> bool {
     // If we consumed all pattern tokens
     if pos.at_end_of_pattern() {
-        // Only succeed if: we've consumed entire input, OR pattern isn't anchored to the end
-        return !pos.expr.anchored_end || pos.at_end_of_input();
-    }
-
-    // If input exhausted but tokens remain
-    if pos.at_end_of_input() {
-        return false;
+        return true; // success: nothing left to match
     }
 
     let token = pos.current_token();
 
-    // If this is the last token and anchored_end is true
-    if pos.expr.anchored_end
-        && pos.is_last_token()
-        && match_token(pos, token)
-    {
-        return pos.is_last_char();
-    }
+    match token {
+        // AnchoredEnd enforces that we must be at the end of input
+        Pattern::AnchoredEnd => {
+            return pos.at_end_of_input();
+        }
 
-    if match_token(pos, token) {
-        return match token.is_qualifier() {
-            true => true, // Qualifiers perform their own advancement
-            false => match_from(&pos.advance_both()),
+        // For all other tokens:
+        _ => {
+            // If input is exhausted but we still have tokens that need matching
+            if pos.at_end_of_input() {
+                return false;
+            }
+
+            // Try to match current token
+            if match_token(pos, token) {
+                return match token.is_qualifier() {
+                    true => true, // Qualifiers perform their own advancement
+                    false => match_from(&pos.advance_both()), // Regular token: advance token + input
+                };
+            }
+
+            false
         }
     }
-
-    false
 }
+
+
 
 fn match_one_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
     // Must match at least one occurrence of `inner`
@@ -110,6 +116,9 @@ fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
     };
 
     match pat {
+        Pattern::AnchoredStart => false, // never matched generically
+        Pattern::AnchoredEnd => false,
+
         Pattern::Literal(c) => ch == *c,
         Pattern::AnyDigit => ch.is_ascii_digit(),
         Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
