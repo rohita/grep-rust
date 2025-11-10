@@ -1,7 +1,7 @@
 #[derive(Debug, PartialEq)]
 pub enum Pattern {
-    AnchoredStart,
-    AnchoredEnd,
+    AnchoredStart,              // ^..
+    AnchoredEnd,                // ..$
     Literal(char),
     AnyDigit,                   // \d
     AnyWord,                    // \w
@@ -9,8 +9,9 @@ pub enum Pattern {
     PositiveCharGroup(String),  // [..]
     NegativeCharGroup(String),  // [^..]
     OneOrMore(Box<Pattern>),    // +
-    ZeroOrMore(Box<Pattern>),   // ?
-    ZeroOrOne(Box<Pattern>),    // *
+    ZeroOrMore(Box<Pattern>),   // *
+    ZeroOrOne(Box<Pattern>),    // ?
+    Alternation(Vec<Vec<Pattern>>),  // (a|b|c)
 }
 
 impl Pattern {

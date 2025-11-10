@@ -1,6 +1,7 @@
 use std::iter::Peekable;
 use std::str::Chars;
 use crate::pattern::Pattern;
+use crate::pattern::Pattern::Alternation;
 
 pub struct Parser<'a> {
     chars: Peekable<Chars<'a>>,
@@ -35,20 +36,45 @@ impl<'a> Parser<'a> {
     /// Main token parser, returns Vec<Pattern>
     pub fn parse_sequence(&mut self) -> Vec<Pattern> {
         let mut result = Vec::new();
-
-        while let Some(c) = self.chars.next() {
-            let token = match c {
-                '\\' => self.parse_escape(),
-                '['  => self.parse_char_group(),
-                '.'  => Pattern::AnyChar,
-                other => Pattern::Literal(other),
-            };
-
-            let token = self.parse_quantifier(token);
+        while let Some(ch) = self.chars.next() {
+            let token = self.parse_single_token(ch);
             result.push(token);
         }
-
         result
+    }
+
+    fn parse_single_token(&mut self, ch: char) -> Pattern {
+        let token = match ch {
+            '\\' => self.parse_escape(),
+            '[' => self.parse_char_group(),
+            '(' => self.parse_alternation(),
+            '.' => Pattern::AnyChar,
+            other => Pattern::Literal(other),
+        };
+        self.parse_quantifier(token)
+    }
+
+    fn parse_alternation(&mut self) -> Pattern {
+        let mut branches: Vec<Vec<Pattern>> = Vec::new();
+        let mut current: Vec<Pattern> = Vec::new();
+        while let Some(ch) = self.chars.next() {
+            match ch {
+                ')' => {
+                    branches.push(current);
+                    break;
+                }
+                '|' => {
+                    branches.push(current);
+                    current = Vec::new();
+                }
+                _ => {
+                    let token = self.parse_single_token(ch);
+                    current.push(token);
+                }
+            }
+        }
+
+        Alternation(branches)
     }
 
     fn parse_escape(&mut self) -> Pattern {
@@ -87,6 +113,18 @@ impl<'a> Parser<'a> {
             Some('?') => { self.chars.next(); Pattern::ZeroOrOne(Box::new(token)) }
             _ => token,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn basic() {
+        let parser = Parser::new(r"^I see \d+ (cat|dog)s?$");
+        let tokens = parser.parse();
+        println!("{:?}", tokens);
     }
 }
 

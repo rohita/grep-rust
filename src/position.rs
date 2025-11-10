@@ -2,10 +2,10 @@ use crate::pattern::{Pattern};
 
 #[derive(Debug, Clone)]
 pub struct MatchPosition<'a> {
-    pub tokens: &'a [Pattern],
-    pub input: &'a [char],
+    tokens: &'a [Pattern],
+    input: &'a [char],
     pub input_pos: usize,
-    pub token_pos: usize,
+    token_pos: usize,
 }
 
 impl<'a> MatchPosition<'a> {
@@ -46,6 +46,10 @@ impl<'a> MatchPosition<'a> {
     /// Advances pattern by one.
     pub fn advance_token(&self) -> Self {
         Self { token_pos: self.token_pos + 1, ..self.clone() }
+    }
+
+    pub fn advance_tokens(&self, p0: usize) -> MatchPosition {
+        Self { token_pos: self.token_pos + p0, ..self.clone() }
     }
 
     /// Advances both input and pattern by one.

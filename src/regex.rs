@@ -58,8 +58,6 @@ fn match_from(pos: &MatchPosition) -> bool {
     }
 }
 
-
-
 fn match_one_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
     // Must match at least one occurrence of `inner`
     if !match_token(pos, inner) {
@@ -130,8 +128,11 @@ fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
         Pattern::OneOrMore(inner) => match_one_or_more(pos, inner),
         Pattern::ZeroOrOne(inner) => match_zero_or_one(pos, inner),
         Pattern::ZeroOrMore(inner) => match_zero_or_more(pos, inner),
+
+        Pattern::Alternation(_) => true // FIX
     }
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -147,5 +148,11 @@ mod tests {
         assert!(match_pattern("dog", r"[^abc]"));
         assert!(match_pattern("sally has 124 apples", r"\d\d\d apples"));
         assert!(!match_pattern("sally has 124 apples", r"\d\\d\d apples"));
+
+
+        assert!(match_pattern("a cat", r"a (cat|dog)"));
+        assert!(!match_pattern("a cog", r"a (cat|dog)"));
+        assert!(match_pattern("I see 1 cat", r"^I see \d+ (cat|dog)s?$"));
+        assert!(!match_pattern("I see 2 dog3", r"^I see \d+ (cat|dog)s?$"));
     }
 }
