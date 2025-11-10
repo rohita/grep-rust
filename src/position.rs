@@ -48,10 +48,6 @@ impl<'a> MatchPosition<'a> {
         Self { token_pos: self.token_pos + 1, ..self.clone() }
     }
 
-    pub fn advance_tokens(&self, p0: usize) -> MatchPosition {
-        Self { token_pos: self.token_pos + p0, ..self.clone() }
-    }
-
     /// Advances both input and pattern by one.
     pub fn advance_both(&self) -> Self {
         Self {

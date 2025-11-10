@@ -38,31 +38,6 @@ fn match_from(pos: &MatchPosition) -> bool {
             return pos.at_end_of_input();
         }
 
-        Pattern::Alternation(branches) => {
-            // Try each branch
-            for branch in branches {
-                println!("In branch {:?}", branch);
-                let mut branch_pos = pos.clone();
-                let mut matched = true;
-                for token in branch {
-                    if !match_token(&branch_pos, token) {
-                        matched = false;
-                        break;
-                    }
-                    branch_pos = branch_pos.advance_input();
-                }
-
-                if matched {
-                    println!("MATCHED {:?}", branch);
-                    if match_from(&branch_pos.advance_token()) {
-                        return true;
-                    }
-                }
-            }
-
-            false
-        }
-
         // For all other tokens:
         _ => {
             // Try to match current token
@@ -75,6 +50,37 @@ fn match_from(pos: &MatchPosition) -> bool {
 
             false
         }
+    }
+}
+
+fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
+    // Handle tokens that do not need to inspect the current char first,
+    // or that delegate to their own handlers.
+    match pat {
+        Pattern::AnchoredStart | Pattern::AnchoredEnd => return false, // handled at top-level
+        Pattern::OneOrMore(inner) => return match_one_or_more(pos, inner),
+        Pattern::ZeroOrOne(inner) => return match_zero_or_one(pos, inner),
+        Pattern::ZeroOrMore(inner) => return match_zero_or_more(pos, inner),
+        Pattern::Alternation(branches) => return match_alternation(pos, branches),
+        _ => {} // fallthrough to char-based matching
+    }
+
+    // Now we handle tokens that require a current input character.
+    let ch = match pos.current_char() {
+        Some(ch) => ch,
+        None => return false,
+    };
+
+    match pat {
+        Pattern::Literal(c) => ch == *c,
+        Pattern::AnyDigit => ch.is_ascii_digit(),
+        Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
+        Pattern::AnyChar => true,
+        Pattern::PositiveCharGroup(group) => group.contains(ch),
+        Pattern::NegativeCharGroup(group) => !group.contains(ch),
+
+        // We already handled qualifiers and anchors above; other arms are unreachable here
+        _ => false,
     }
 }
 
@@ -127,38 +133,28 @@ fn match_zero_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
     false
 }
 
+fn match_alternation(pos: &MatchPosition, branches: &[Vec<Pattern>]) -> bool {
+    // Try each branch
+    for branch in branches {
+        let mut branch_pos = pos.clone();
+        let mut matched = true;
+        for token in branch {
+            if !match_token(&branch_pos, token) {
+                matched = false;
+                break;
+            }
+            branch_pos = branch_pos.advance_input();
+        }
 
-fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
-    // Handle tokens that do not need to inspect the current char first,
-    // or that delegate to their own handlers.
-    match pat {
-        Pattern::AnchoredStart | Pattern::AnchoredEnd => return false, // handled at top-level
-        Pattern::OneOrMore(inner) => return match_one_or_more(pos, inner),
-        Pattern::ZeroOrOne(inner) => return match_zero_or_one(pos, inner),
-        Pattern::ZeroOrMore(inner) => return match_zero_or_more(pos, inner),
-        Pattern::Alternation(_) => return false, // handled in match_from
-        _ => {} // fallthrough to char-based matching
+        if matched {
+            if match_from(&branch_pos.advance_token()) {
+                return true;
+            }
+        }
     }
 
-    // Now we handle tokens that require a current input character.
-    let ch = match pos.current_char() {
-        Some(ch) => ch,
-        None => return false,
-    };
-
-    match pat {
-        Pattern::Literal(c) => ch == *c,
-        Pattern::AnyDigit => ch.is_ascii_digit(),
-        Pattern::AnyWord => ch.is_ascii_alphanumeric() || ch == '_',
-        Pattern::AnyChar => true,
-        Pattern::PositiveCharGroup(group) => group.contains(ch),
-        Pattern::NegativeCharGroup(group) => !group.contains(ch),
-
-        // We already handled qualifiers and anchors above; other arms are unreachable here
-        _ => false,
-    }
+    false
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -17,7 +17,7 @@ pub enum Pattern {
 impl Pattern {
     pub fn is_qualifier(&self) -> bool {
         match self {
-            Pattern::OneOrMore(_) | Pattern::ZeroOrMore(_) | Pattern::ZeroOrOne(_) => true,
+            Pattern::OneOrMore(_) | Pattern::ZeroOrMore(_) | Pattern::ZeroOrOne(_) | Pattern::Alternation(_) => true,
             _ => false,
         }
     }
