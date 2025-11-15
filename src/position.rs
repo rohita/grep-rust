@@ -4,7 +4,7 @@ use crate::pattern::{Pattern};
 pub struct MatchPosition<'a> {
     tokens: &'a [Pattern],
     input: &'a [char],
-    pub input_pos: usize,
+    input_pos: usize,
     token_pos: usize,
 }
 
@@ -26,6 +26,16 @@ impl<'a> MatchPosition<'a> {
     /// Returns the current pattern token, if any.
     pub fn current_token(&self) -> &Pattern {
         &self.tokens[self.token_pos]
+    }
+
+    /// Returns true if current token is ^
+    pub fn is_anchored_start(&self) -> bool {
+        matches!(self.current_token(), Pattern::AnchoredStart)
+    }
+
+    /// Returns true if current token is $
+    pub fn is_anchored_end(&self) -> bool {
+        matches!(self.current_token(), Pattern::AnchoredEnd)
     }
 
     /// Returns true if input is fully consumed.
@@ -68,5 +78,9 @@ impl<'a> MatchPosition<'a> {
         } else {
             Self { input_pos: self.input_pos - 1, ..self.clone() }
         }
+    }
+
+    pub fn is_input_at(&self, pos: &MatchPosition) -> bool {
+        self.input_pos == pos.input_pos
     }
 }

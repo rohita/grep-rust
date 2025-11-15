@@ -9,14 +9,14 @@ pub fn match_pattern(input: &str, pattern: &str) -> bool {
     let start: MatchPosition = MatchPosition::new(&tokens, &input_chars);
 
     // Start-anchored: must match from beginning only
-    if matches!(tokens.first(), Some(Pattern::AnchoredStart)) {
+    if start.is_anchored_start() {
         // Skip anchor token, match from pattern[1] and input[0]
         return match_from(&start.advance_token());
     }
 
     // Otherwise: substring search — try every start position
-    for start_pos in 0..=input_chars.len() {
-        if match_from(&start.with_input_pos(start_pos)) {
+    for next_start_pos in 0..=input_chars.len() {
+        if match_from(&start.with_input_pos(next_start_pos)) {
             return true;
         }
     }
@@ -30,27 +30,23 @@ fn match_from(pos: &MatchPosition) -> bool {
         return true; // success: nothing left to match
     }
 
-    let token = pos.current_token();
-
-    match token {
-        // AnchoredEnd enforces that we must be at the end of input
-        Pattern::AnchoredEnd => {
-            return pos.at_end_of_input();
-        }
-
-        // For all other tokens:
-        _ => {
-            // Try to match current token
-            if match_token(pos, token) {
-                return match token.is_qualifier() {
-                    true => true, // Qualifiers perform their own advancement
-                    false => match_from(&pos.advance_both()), // Regular token: advance token + input
-                };
-            }
-
-            false
-        }
+    // AnchoredEnd enforces that we must be at the end of input
+    if pos.is_anchored_end() {
+        return pos.at_end_of_input();
     }
+
+    // Try to match current token
+    let token = pos.current_token();
+    if match_token(pos, token) {
+        // If matched, then advance to next token
+        return match token.is_qualifier() {
+            true => true, // Qualifiers perform their own advancement
+            false => match_from(&pos.advance_both()), // Regular token: advance token & input
+        };
+    }
+
+    // Else false
+    false
 }
 
 fn match_token(pos: &MatchPosition, pat: &Pattern) -> bool {
@@ -122,7 +118,7 @@ fn match_zero_or_more(pos: &MatchPosition, inner: &Pattern) -> bool {
         }
 
         // Keep trying shorter matches until we reach the starting position
-        if backtrack_pos.input_pos == pos.input_pos {
+        if backtrack_pos.is_input_at(pos) {
             break;
         }
 
@@ -143,6 +139,9 @@ fn match_alternation(pos: &MatchPosition, branches: &[Vec<Pattern>]) -> bool {
                 matched = false;
                 break;
             }
+
+            // Assuming that token in alternations don't have qualifiers.
+
             branch_pos = branch_pos.advance_input();
         }
 

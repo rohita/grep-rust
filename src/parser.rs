@@ -34,7 +34,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Main token parser, returns Vec<Pattern>
-    pub fn parse_sequence(&mut self) -> Vec<Pattern> {
+    fn parse_sequence(&mut self) -> Vec<Pattern> {
         let mut result = Vec::new();
         while let Some(ch) = self.chars.next() {
             let token = self.parse_single_token(ch);
